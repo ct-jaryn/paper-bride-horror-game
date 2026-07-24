@@ -48,8 +48,6 @@ export const scenes = {
 
 纸人握紧你的手。
 
-你闭上眼睛。
-
 天旋地转。`,
     effects: {
       sanity: -40,
