@@ -21,6 +21,54 @@ let typingActive = false;
 let pendingFullHtml = null;
 let pendingOnComplete = null;
 
+// 选择提交锁：点击选项后锁定，避免重复点击/误触，进入新场景时重置
+let choicesLocked = false;
+
+// 是否尊重系统「减少动画」偏好
+function prefersReducedMotion() {
+    return typeof window !== 'undefined'
+        && typeof window.matchMedia === 'function'
+        && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+}
+
+// 数值计数动画（理智/阴气）：从当前值平滑过渡到目标值
+function tweenNumber(el, to) {
+    if (!el) return;
+    const target = Math.floor(to);
+    const from = parseInt(el.textContent, 10);
+    if (!Number.isFinite(from) || from === target || prefersReducedMotion() || typeof requestAnimationFrame === 'undefined') {
+        el.textContent = String(target);
+        return;
+    }
+    if (el._tweenRaf) cancelAnimationFrame(el._tweenRaf);
+    const startAt = (typeof performance !== 'undefined' ? performance.now() : Date.now());
+    const dur = 450;
+    const step = (now) => {
+        const p = Math.min(1, ((now || Date.now()) - startAt) / dur);
+        const eased = 1 - Math.pow(1 - p, 3);
+        el.textContent = String(Math.round(from + (target - from) * eased));
+        if (p < 1) { el._tweenRaf = requestAnimationFrame(step); }
+        else { el.textContent = String(target); el._tweenRaf = null; }
+    };
+    el._tweenRaf = requestAnimationFrame(step);
+}
+
+// 屏幕阅读器播报区（视觉隐藏，aria-live）
+let srAnnouncer = null;
+function announceForSR(html) {
+    if (typeof document === 'undefined' || !document.body) return;
+    if (!srAnnouncer) {
+        srAnnouncer = document.createElement('div');
+        srAnnouncer.className = 'visually-hidden';
+        srAnnouncer.setAttribute('aria-live', 'polite');
+        document.body.appendChild(srAnnouncer);
+    }
+    const tmp = document.createElement('div');
+    tmp.innerHTML = html || '';
+    const text = (tmp.textContent || '').trim();
+    if (text) srAnnouncer.textContent = text;
+}
+
 // Toast 容器
 let toastContainer = null;
 
@@ -81,9 +129,11 @@ export function updateStatus() {
 
     ui.timeDisplay.textContent = getShichen(Huimen.GameState.time);
     ui.sanityBar.style.width = `${Math.max(0, Huimen.GameState.sanity)}%`;
-    ui.sanityValue.textContent = Math.floor(Huimen.GameState.sanity);
+    ui.sanityBar.setAttribute('aria-valuenow', String(Math.floor(Huimen.GameState.sanity)));
+    tweenNumber(ui.sanityValue, Huimen.GameState.sanity);
     ui.yinBar.style.width = `${Math.max(0, Huimen.GameState.yin)}%`;
-    ui.yinValue.textContent = Math.floor(Huimen.GameState.yin);
+    ui.yinBar.setAttribute('aria-valuenow', String(Math.floor(Huimen.GameState.yin)));
+    tweenNumber(ui.yinValue, Huimen.GameState.yin);
 
     const sanityItem = document.getElementById('sanity-item');
     const yinItem = document.getElementById('yin-item');
@@ -148,6 +198,22 @@ export function isTyping() {
  */
 export function typeText(html, onComplete) {
     if (!ui.storyText) return;
+
+    // 屏幕阅读器：一次性播报完整文本（可视区仍走打字机）
+    announceForSR(html);
+
+    // 尊重「减少动画」：直接完整呈现，不走逐字动画
+    if (prefersReducedMotion()) {
+        if (typingInterval) { clearTimeout(typingInterval); typingInterval = null; }
+        typingActive = false;
+        ui.storyText.innerHTML = html || '';
+        if (ui.cursor) ui.cursor.style.display = 'none';
+        if (ui.skipHint) ui.skipHint.classList.remove('visible');
+        pendingFullHtml = null;
+        pendingOnComplete = null;
+        if (onComplete) onComplete();
+        return;
+    }
 
     if (typingInterval) {
         clearInterval(typingInterval);
@@ -244,6 +310,11 @@ export function renderScene(sceneId, { applyEntryEffects = true, recordHistory =
 
     patchGameState('currentScene', sceneId);
     if (recordHistory) pushToArray('history', sceneId);
+    // 新场景：正文区滚回顶部，从头阅读
+    if (recordHistory && typeof document !== 'undefined') {
+        const storyArea = document.querySelector('.story-area');
+        if (storyArea) storyArea.scrollTop = 0;
+    }
     if (recordHistory && Huimen.GameState.history.length > 200) {
         patchGameState('history', Huimen.GameState.history.slice(-100));
     }
@@ -402,6 +473,10 @@ function isChoiceReachable(choice, visited = new Set(), depth = 0, stateOverride
 export function renderChoices(choices) {
     if (!choices || !ui.choices) return [];
 
+    // 重置选择提交锁与“提交中”视觉态（每次重新渲染选项时）
+    choicesLocked = false;
+    ui.choices.classList.remove('committing');
+
     const visibleChoices = choices.filter((choice) => {
         if (choice.condition && !checkCondition(choice.condition)) return false;
         if (choice.hideIf && (typeof choice.hideIf === 'function' ? choice.hideIf(Huimen.GameState) : checkCondition(choice.hideIf))) return false;
@@ -422,6 +497,14 @@ export function renderChoices(choices) {
         btn.style.setProperty('--order', String(order));
 
         btn.addEventListener('click', () => {
+            if (choicesLocked) return;
+            // 仅对会离开当前场景的选择加锁并给出“已选定”反馈；NPC/exit 等仍留在原场景的不锁
+            if (choice.next || choice.ending) {
+                choicesLocked = true;
+                if (ui.choices) ui.choices.classList.add('committing');
+                btn.classList.add('selected');
+                if (typeof navigator !== 'undefined' && typeof navigator.vibrate === 'function') navigator.vibrate(12);
+            }
             makeChoice(choice, index);
         });
 
@@ -627,4 +710,5 @@ Huimen.renderPrematureTrueEndingHint = renderPrematureTrueEndingHint;
 Huimen.renderScene = renderScene;
 Huimen.updateStatus = updateStatus;
 Huimen.updateInventory = updateInventory;
+Huimen.isTyping = isTyping;
 

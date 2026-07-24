@@ -186,7 +186,46 @@ export function initGame() {
         });
     }
 
+    // 全局键盘交互：Esc 关闭最上层浮层；Enter/空格 跳过打字机
+    document.addEventListener('keydown', (e) => {
+        const target = e.target || {};
+        const tag = target.tagName || '';
+        const inField = tag === 'INPUT' || tag === 'TEXTAREA' || target.isContentEditable;
+        if (e.key === 'Escape') {
+            if (closeTopmostOverlay()) e.preventDefault();
+            return;
+        }
+        if ((e.key === 'Enter' || e.key === ' ' || e.key === 'Spacebar') && !inField && tag !== 'BUTTON') {
+            if (typeof Huimen.isTyping === 'function' && Huimen.isTyping()) {
+                if (Huimen.skipTyping) Huimen.skipTyping();
+                e.preventDefault();
+            }
+        }
+    });
+
     emit('gameInit', {});
+}
+
+/**
+ * Esc 关闭最上层可见浮层（暂停浮层由 pauseManager 自行处理）。
+ * 返回是否成功关闭了某个浮层。
+ */
+function closeTopmostOverlay() {
+    const candidates = [
+        { id: 'npc-dialogue-overlay', close: () => Huimen.closeNPCDialogue && Huimen.closeNPCDialogue() },
+        { id: 'cg-overlay', close: () => Huimen.CGManager && Huimen.CGManager.hide && Huimen.CGManager.hide() },
+        { id: 'cg-gallery-overlay', close: (el) => el.click() },
+        { id: 'record-overlay', close: () => Huimen.closeRecordOverlay && Huimen.closeRecordOverlay() },
+        { id: 'journey-overlay', close: () => Huimen.closeJourneyOverlay && Huimen.closeJourneyOverlay() }
+    ];
+    for (const c of candidates) {
+        const el = document.getElementById(c.id);
+        if (el && el.classList.contains('active')) {
+            c.close(el);
+            return true;
+        }
+    }
+    return false;
 }
 
 /**

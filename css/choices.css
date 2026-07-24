@@ -139,6 +139,33 @@
     box-shadow: 0 0 15px rgba(163, 22, 33, 0.3);
 }
 
+/* 选择提交反馈：点击后“已选定”高亮 + 其余选项淡出锁定，避免重复点击 */
+.choice-btn.selected {
+    border-color: var(--bright-red);
+    color: #fff;
+    box-shadow: 0 0 32px rgba(214, 58, 74, 0.55), inset 0 0 26px rgba(163, 22, 33, 0.2);
+    transform: translateX(6px);
+}
+
+.choice-btn.selected::before {
+    width: 100%;
+}
+
+.choice-btn.selected::after {
+    transform: translateY(-50%) scale(1);
+    opacity: 1;
+}
+
+.choices-area.committing .choice-btn:not(.selected) {
+    opacity: 0.35;
+    filter: grayscale(0.35);
+    pointer-events: none;
+}
+
+.choices-area.committing {
+    cursor: default;
+}
+
 /* 危险选项：更强烈的血色 */
 .choice-btn.danger {
     border-color: rgba(214, 58, 74, 0.85);

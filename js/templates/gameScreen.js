@@ -16,7 +16,7 @@ export const gameScreenTemplate = `<div class="screen" id="game-screen">
 <span aria-hidden="true" class="status-icon">神</span>
 <span class="status-label">理智</span>
 <div class="meter">
-<div class="meter-fill sanity" id="sanity-bar"></div>
+<div class="meter-fill sanity" id="sanity-bar" role="progressbar" aria-label="理智" aria-valuemin="0" aria-valuemax="100" aria-valuenow="100"></div>
 </div>
 <span class="status-value" id="sanity-value">100</span>
 </div>
@@ -24,7 +24,7 @@ export const gameScreenTemplate = `<div class="screen" id="game-screen">
 <span aria-hidden="true" class="status-icon">阴</span>
 <span class="status-label">阴气</span>
 <div class="meter">
-<div class="meter-fill yin" id="yin-bar"></div>
+<div class="meter-fill yin" id="yin-bar" role="progressbar" aria-label="阴气" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0"></div>
 </div>
 <span class="status-value" id="yin-value">0</span>
 </div>
@@ -53,7 +53,7 @@ export const gameScreenTemplate = `<div class="screen" id="game-screen">
 <div class="inventory-items" id="inventory-items"></div>
 </div>
 <!-- 选择区 -->
-<div class="choices-area" id="choices"></div>
+<div class="choices-area" id="choices" role="group" aria-label="可选择的行动"></div>
 <!-- 特效层 -->
 <div class="effects-layer" id="effects-layer">
 <div class="flicker-overlay" id="flicker-overlay"></div>

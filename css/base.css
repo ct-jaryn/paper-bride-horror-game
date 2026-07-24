@@ -176,3 +176,29 @@ html, body {
     to { opacity: 1; }
 }
 
+/* 移动端平滑滚动与滚动链隔离，避免滚动穿透到底层 */
+.story-area,
+.choices-area,
+.ending-content,
+.record-list,
+.journey-list,
+.achievement-list,
+.cg-gallery-content {
+    -webkit-overflow-scrolling: touch;
+    overscroll-behavior: contain;
+}
+
+/* 安全区（刘海屏/圆角屏）适配：仅对边缘元素做增量，避免破坏既有响应式内边距 */
+@supports (padding: max(0px, env(safe-area-inset-top))) {
+    .status-bar {
+        padding-top: max(0.75rem, env(safe-area-inset-top));
+    }
+    .title-toolbar {
+        padding-bottom: max(0.6rem, env(safe-area-inset-bottom));
+    }
+    .sound-toggle.global-sound-toggle {
+        top: max(1rem, env(safe-area-inset-top));
+        left: max(1rem, env(safe-area-inset-left));
+    }
+}
+
