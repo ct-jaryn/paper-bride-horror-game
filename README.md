@@ -8,6 +8,7 @@
 ![Web%20Audio%20API](https://img.shields.io/badge/Web%20Audio%20API-%E7%A8%8B%E5%BA%8F%E5%8C%96%E9%9F%B3%E6%95%88-8B0000)
 ![No%20Build](https://img.shields.io/badge/build-%E9%9B%B6%E4%BE%9D%E8%B5%96%E7%BA%AF%E9%9D%99%E6%80%81-success)
 ![WeChat%20MiniGame](https://img.shields.io/badge/%E5%BE%AE%E4%BF%A1%E5%B0%8F%E6%B8%B8%E6%88%8F-%E7%A7%BB%E6%A4%8D%E6%94%AF%E6%8C%81-07C160?logo=wechat&logoColor=white)
+[![License: MITNC-1.0](https://img.shields.io/badge/License-MITNC--1.0-red.svg)](LICENSE)
 
 ---
 
@@ -125,4 +126,4 @@ paper-bride-horror-game/
 
 ## 📜 License
 
-暂未指定。仓库中尚未包含 LICENSE 文件，代码与剧情文本的版权归原作者所有。
+本项目采用 [MIT + NO CLAUDE License（MITNC-1.0）](LICENSE)（`LicenseRef-MITNC-1.0`）：对除 Anthropic, PBC 及其关联方与模型以外的所有人适用类 MIT 宽松条款。
