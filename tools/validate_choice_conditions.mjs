@@ -84,7 +84,7 @@ function validateCondition(storyId, sceneId, choiceText, condition, sceneSet) {
 }
 
 for (const storyId of storyIds) {
-    const module = await import(`/workspace/stories/${storyId}/index.js`);
+    const module = await import(`../stories/${storyId}/index.js`);
     const StoryData = module.StoryData;
     const sceneSet = new Set(Object.keys(StoryData));
     let checked = 0;

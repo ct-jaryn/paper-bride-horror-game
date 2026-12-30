@@ -1,12 +1,14 @@
 const { JSDOM } = require('jsdom');
 const { readFileSync } = require('fs');
 const { join } = require('path');
+const { pathToFileURL } = require('node:url');
 
 const workspace = join(__dirname, '..');
 
-const html = readFileSync(join(workspace, 'index.html'), 'utf-8');
+const entry = join(workspace, 'index.html');
+const html = readFileSync(entry, 'utf-8');
 const dom = new JSDOM(html, {
-    url: 'http://localhost:8765/index.html',
+    url: pathToFileURL(entry).href,
     runScripts: 'dangerously',
     resources: 'usable',
     pretendToBeVisual: true
@@ -36,7 +38,9 @@ try {
     for (const id of screens) {
         const el = dom.window.document.getElementById(id);
         console.log(id, el ? 'ok' : 'MISSING');
+        if (!el) process.exitCode = 1;
     }
 } catch (e) {
     console.error('error:', e.message);
+    process.exitCode = 1;
 }

@@ -7,7 +7,7 @@ import { StoryManifest } from '../stories/manifest.js';
 let hasError = false;
 
 for (const story of StoryManifest) {
-    const module = await import(`/workspace/stories/${story.id}/index.js`);
+    const module = await import(`../stories/${story.id}/index.js`);
     const missing = [];
     for (const [id, scene] of Object.entries(module.StoryData)) {
         if (!scene.title) missing.push(id);

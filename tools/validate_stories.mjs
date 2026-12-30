@@ -10,12 +10,13 @@
  * 6. 场景文件按大小排序，标记超大模块
  *
  * 用法：
- *   node /workspace/tools/validate_stories.mjs
+ *   node tools/validate_stories.mjs
  */
 
 import { StoryManifest } from '../stories/manifest.js';
 import { readdirSync, statSync } from 'fs';
 import { join } from 'path';
+import { fileURLToPath } from 'node:url';
 
 const storyIds = StoryManifest.map(s => s.id);
 let hasError = false;
@@ -25,6 +26,8 @@ function report(storyId, type, detail) {
     hasError = true;
 }
 
+if (storyIds.length === 0) report('manifest', 'EMPTY', '故事清单为空');
+
 function formatBytes(bytes) {
     if (bytes < 1024) return `${bytes}B`;
     if (bytes < 1024 * 1024) return `${(bytes / 1024).toFixed(1)}KB`;
@@ -32,7 +35,7 @@ function formatBytes(bytes) {
 }
 
 for (const storyId of storyIds) {
-    const base = `/workspace/stories/${storyId}`;
+    const base = `../stories/${storyId}`;
     let module;
     try {
         module = await import(`${base}/index.js`);
@@ -58,7 +61,8 @@ for (const storyId of storyIds) {
     const sceneIds = Object.keys(StoryData);
     const endingIds = Object.keys(Endings);
     const sceneSet = new Set(sceneIds);
-    const endingSet = new Set(endingIds);
+    // 旧结局 ID 是非枚举别名。按引擎实际查找的值验证，不把别名重复计入结局总数。
+    const hasEnding = id => Object.hasOwn(Endings, id) && !!Endings[id];
 
     // 检查每个场景
     for (const [sceneId, scene] of Object.entries(StoryData)) {
@@ -71,7 +75,7 @@ for (const storyId of storyIds) {
         }
 
         // scene 级别的 ending
-        if (scene.ending && !endingSet.has(scene.ending)) {
+        if (scene.ending && !hasEnding(scene.ending)) {
             report(storyId, 'ENDING_REF', `场景 ${sceneId} 引用不存在结局 ${scene.ending}`);
         }
 
@@ -93,10 +97,11 @@ for (const storyId of storyIds) {
                 if (c.next && !sceneSet.has(c.next)) {
                     report(storyId, 'NEXT_REF', `场景 ${sceneId} choices[${i}] 引用不存在场景 ${c.next}`);
                 }
-                if (c.ending && !endingSet.has(c.ending)) {
+                if (c.ending && !hasEnding(c.ending)) {
                     report(storyId, 'ENDING_REF', `场景 ${sceneId} choices[${i}] 引用不存在结局 ${c.ending}`);
                 }
-                if (!c.next && !c.ending && !c.event && !c.action && !c.npc && !c.npcNode && !c.exit) {
+                // 渲染器遇到场景结局会直接结束，不再要求其选项提供跳转。
+                if (!scene.ending && !c.next && !c.ending && !c.event && !c.action && !c.npc && !c.npcNode && !c.exit) {
                     report(storyId, 'CHOICE', `场景 ${sceneId} choices[${i}] 既无 next 也无 ending 也无 npc/event/action/exit`);
                 }
             }
@@ -110,7 +115,7 @@ for (const storyId of storyIds) {
 
     // 检查模块文件大小
     try {
-        const sceneDir = `${base}/scenes`;
+        const sceneDir = fileURLToPath(new URL(`${base}/scenes`, import.meta.url));
         const files = readdirSync(sceneDir).filter(f => f.endsWith('.js'));
         const oversized = [];
         for (const f of files) {

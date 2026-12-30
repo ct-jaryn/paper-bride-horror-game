@@ -20,7 +20,7 @@ function report(storyId, sceneId, choiceText, detail) {
 }
 
 for (const storyId of storyIds) {
-    const module = await import(`/workspace/stories/${storyId}/index.js`);
+    const module = await import(`../stories/${storyId}/index.js`);
     const StoryData = module.StoryData;
     const NPCs = module.NPCs || {};
     const npcIdSet = new Set(Object.keys(NPCs));

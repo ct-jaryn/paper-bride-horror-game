@@ -3,6 +3,7 @@
  * 验证 reviveAtCheckpoint 不会让玩家复活后立即再次死亡
  */
 
+import { createRequire } from 'node:module';
 import { Huimen } from '../js/engine/namespace.js';
 
 let passed = 0;
@@ -19,8 +20,7 @@ function assert(name, condition) {
 }
 
 // 模拟 DOM 环境
-const globalJsdomPath = '/usr/local/lib/node_modules/jsdom/lib/api.js';
-const { JSDOM } = await import(globalJsdomPath);
+const { JSDOM } = createRequire(import.meta.url)('jsdom');
 const dom = new JSDOM(`<!DOCTYPE html><html><body>
   <div id="title-screen" class="screen"></div>
   <div id="story-select-screen" class="screen"></div>

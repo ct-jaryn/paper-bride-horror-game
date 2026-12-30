@@ -51,10 +51,12 @@ const globalFlags = new Set();
 const globalItems = new Set();
 
 for (const storyId of storyIds) {
-    const module = await import(`/workspace/stories/${storyId}/index.js`);
+    const module = await import(`../stories/${storyId}/index.js`);
     const StoryData = module.StoryData;
     const StoryConfig = module.StoryConfig;
-    for (const scene of Object.values(StoryData)) {
+    // 对话节点和对话选项也会通过 npcSystem 应用 effects。
+    const dialogueNodes = Object.values(module.NPCs || {}).flatMap(npc => Object.values(npc.dialogue || {}));
+    for (const scene of [...Object.values(StoryData), ...dialogueNodes]) {
         const { flags, items } = collectEffects(scene);
         flags.forEach(f => globalFlags.add(f));
         items.forEach(i => globalItems.add(i));
@@ -66,7 +68,7 @@ for (const storyId of storyIds) {
 
 // 第二阶段：检查每个故事的引用
 for (const storyId of storyIds) {
-    const module = await import(`/workspace/stories/${storyId}/index.js`);
+    const module = await import(`../stories/${storyId}/index.js`);
     const StoryData = module.StoryData;
 
     let missingFlags = 0;

@@ -3,8 +3,9 @@
  * 使用 jsdom 模拟浏览器 DOM
  */
 
-const globalJsdomPath = '/usr/local/lib/node_modules/jsdom/lib/api.js';
-const { JSDOM } = await import(globalJsdomPath);
+import { createRequire } from 'node:module';
+
+const { JSDOM } = createRequire(import.meta.url)('jsdom');
 
 // 在导入 renderer 前初始化 DOM
 const dom = new JSDOM(`<!DOCTYPE html>
@@ -91,15 +92,21 @@ updateInventory();
 assert('空 inventory 隐藏', ui.inventory.classList.contains('hidden'));
 
 console.log('测试 renderChoices');
+// 渲染器还会检查选项能否抵达结局。提供有效目标，单独保留一个失效跳转。
+Huimen.StoryData = Object.fromEntries(
+    ['scene_a', 'scene_b', 'scene_c', 'scene_d'].map(id => [id, { id, ending: 'test_end' }])
+);
 const choices = [
     { text: '选项 A', next: 'scene_a' },
     { text: '选项 B', next: 'scene_b', condition: { flag: 'unlocked' } },
     { text: '选项 C', next: 'scene_c', condition: { flag: 'locked' } },
+    { text: '失效跳转', next: 'missing_scene' },
     { text: '危险选项', next: 'scene_d', danger: true }
 ];
 Huimen.GameState.flags = { unlocked: true };
 renderChoices(choices);
 assert('渲染可见选项', ui.choices.children.length === 3);
+assert('失效跳转不显示', !ui.choices.textContent.includes('失效跳转'));
 assert('危险选项有 danger class', ui.choices.children[2].classList.contains('danger'));
 assert('第一个按钮文本正确', ui.choices.children[0].textContent === '选项 A');
 

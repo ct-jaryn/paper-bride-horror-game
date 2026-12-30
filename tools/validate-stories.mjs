@@ -12,12 +12,9 @@
  *   node tools/validate-stories.mjs
  */
 
-import { readdirSync } from 'fs';
-import { join, resolve, basename } from 'path';
+import { resolve, basename } from 'path';
 import { fileURLToPath, pathToFileURL } from 'url';
-
-const __dirname = fileURLToPath(new URL('.', import.meta.url));
-const storiesDir = join(__dirname, '..', 'stories');
+import { StoryManifest } from '../stories/manifest.js';
 
 export const FORCED_ENDINGS = new Set(['madness', 'possessed', 'eternalNight']);
 
@@ -43,14 +40,16 @@ function validateEffects(storyId, sceneId, effects, path, report) {
         }
     });
 
-    if ('addItem' in effects && typeof effects.addItem !== 'string') {
-        report.error(storyId, `${path} effects.addItem 不是字符串 (${sceneId})`);
+    // effectEngine 支持一次添加多个物品或设置多个标记，逐项验证。
+    for (const key of ['addItem', 'setFlag']) {
+        if (!(key in effects)) continue;
+        const values = Array.isArray(effects[key]) ? effects[key] : [effects[key]];
+        if (!values.length || values.some(value => typeof value !== 'string' || !value.trim())) {
+            report.error(storyId, `${path} effects.${key} 必须是非空字符串或非空字符串数组 (${sceneId})`);
+        }
     }
     if ('removeItem' in effects && typeof effects.removeItem !== 'string') {
         report.error(storyId, `${path} effects.removeItem 不是字符串 (${sceneId})`);
-    }
-    if ('setFlag' in effects && typeof effects.setFlag !== 'string') {
-        report.error(storyId, `${path} effects.setFlag 不是字符串 (${sceneId})`);
     }
     if ('clearFlag' in effects && typeof effects.clearFlag !== 'string') {
         report.error(storyId, `${path} effects.clearFlag 不是字符串 (${sceneId})`);
@@ -69,6 +68,8 @@ export function validateStory(storyId, StoryData, Endings, report = createConsol
 
     const sceneIds = Object.keys(StoryData);
     const endingIds = Object.keys(Endings);
+    // 合并后的旧 ID 仍可被场景引用，但不会作为新结局列出。
+    const hasEnding = id => Object.hasOwn(Endings, id) && !!Endings[id];
 
     if (!sceneIds.includes('prologue')) {
         report.error(storyId, '缺少 prologue 场景');
@@ -87,6 +88,10 @@ export function validateStory(storyId, StoryData, Endings, report = createConsol
         }
 
         validateEffects(storyId, sceneId, scene.effects, `场景 ${sceneId}`, report);
+
+        if (scene.ending && !hasEnding(scene.ending)) {
+            report.error(storyId, `场景 ${sceneId} 指向不存在的结局: ${scene.ending}`);
+        }
 
         if (scene.choices) {
             if (!Array.isArray(scene.choices)) {
@@ -108,7 +113,7 @@ export function validateStory(storyId, StoryData, Endings, report = createConsol
                     report.error(storyId, `场景 ${sceneId} 的选择 ${idx} 指向不存在的场景: ${choice.next}`);
                 }
 
-                if (choice.ending && !endingIds.includes(choice.ending)) {
+                if (choice.ending && !hasEnding(choice.ending)) {
                     report.error(storyId, `场景 ${sceneId} 的选择 ${idx} 指向不存在的结局: ${choice.ending}`);
                 }
 
@@ -152,17 +157,17 @@ export function validateStory(storyId, StoryData, Endings, report = createConsol
     sceneIds.forEach(sceneId => {
         const scene = StoryData[sceneId];
         if (!scene) return;
-        if (scene.ending) referencedEndings.add(scene.ending);
+        if (scene.ending) referencedEndings.add(Endings[scene.ending]);
         if (!Array.isArray(scene.choices)) return;
         scene.choices.forEach(choice => {
-            if (choice.ending) referencedEndings.add(choice.ending);
+            if (choice.ending) referencedEndings.add(Endings[choice.ending]);
         });
     });
 
     endingIds.forEach(endingId => {
         if (FORCED_ENDINGS.has(endingId)) return;
         if (endingId.startsWith('hidden_')) return;
-        if (!referencedEndings.has(endingId)) {
+        if (!referencedEndings.has(Endings[endingId])) {
             report.warning(storyId, `结局 ${endingId} 未被任何选择引用`);
         }
     });
@@ -200,22 +205,19 @@ export function createSilentReport() {
 }
 
 export async function validateAllStories(report = createConsoleReport()) {
-    const files = readdirSync(storiesDir)
-        .filter(name => name.startsWith('story_') && name.endsWith('.js'))
-        .sort();
-
-    for (const file of files) {
-        const storyId = file.replace(/^story_/, '').replace(/\.js$/, '');
-        const storyPath = join(storiesDir, file);
+    let checked = 0;
+    if (!StoryManifest.length) report.error('manifest', '故事清单为空');
+    for (const { id: storyId, scriptPath } of StoryManifest) {
         try {
-            const module = await import(pathToFileURL(storyPath).href);
+            const module = await import(`../${scriptPath}`);
             validateStory(storyId, module.StoryData, module.Endings, report);
+            checked++;
         } catch (e) {
             report.error(storyId, `加载失败: ${e.message}`);
         }
     }
 
-    return { errors: report.errors, warnings: report.warnings, report };
+    return { errors: report.errors, warnings: report.warnings, checked, report };
 }
 
 async function main() {
@@ -225,16 +227,17 @@ async function main() {
     if (targetArg) {
         const storyPath = resolve(targetArg);
         const file = basename(storyPath);
-        if (!file.startsWith('story_') || !file.endsWith('.js')) {
+        const registered = StoryManifest.find(s => fileURLToPath(new URL(`../${s.scriptPath}`, import.meta.url)) === storyPath);
+        if (!registered && (!file.startsWith('story_') || !file.endsWith('.js'))) {
             console.error(`指定的文件不是故事文件: ${targetArg}`);
             process.exit(1);
         }
-        const storyId = file.replace(/^story_/, '').replace(/\.js$/, '');
+        const storyId = registered?.id ?? file.replace(/^story_/, '').replace(/\.js$/, '');
         console.log(`开始校验 ${file}...\n`);
         const module = await import(pathToFileURL(storyPath).href);
         validateStory(storyId, module.StoryData, module.Endings, report);
     } else {
-        console.log(`开始校验 ${readdirSync(storiesDir).filter(n => n.startsWith('story_') && n.endsWith('.js')).length} 个故事...\n`);
+        console.log(`开始校验 ${StoryManifest.length} 个故事...\n`);
         await validateAllStories(report);
     }
 

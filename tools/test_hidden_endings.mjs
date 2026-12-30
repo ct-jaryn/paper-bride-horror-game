@@ -1,58 +1,33 @@
 /**
- * 隐藏结局触发测试
- *
- * 模拟引擎加载故事后调用 applyEasterEggs，
- * 检查通过 storyExtensions.js 注入的隐藏结局触发选择是否生效。
- *
- * 用法：
- *   node /workspace/tools/test_hidden_endings.mjs
+ * 隐藏结局触发测试。对比注入彩蛋前后从序章可达的正式结局。
+ *   node tools/test_hidden_endings.mjs
  */
 
 import { StoryManifest } from '../stories/manifest.js';
 import { Huimen } from '../js/engine/namespace.js';
-import { applyEasterEggs } from '../js/engine/storyExtensions.js';
+import { applyEasterEggs } from '../js/engine/storyExtensions/index.js';
+import { analyzeEndings } from './ending_reachability.mjs';
 
-// 模拟加载故事
-async function loadStory(storyId) {
-    const module = await import(`/workspace/stories/${storyId}/index.js`);
-    Huimen.StoryData = module.StoryData;
-    Huimen.Endings = module.Endings;
-    Huimen.NPCs = module.NPCs || {};
-    Huimen.CurrentStory = { id: storyId };
+let added = 0;
+for (const { id } of StoryManifest) {
+    const { StoryData, Endings, NPCs } = await import(`../stories/${id}/index.js`);
+    Object.assign(Huimen, { StoryData, Endings, NPCs: NPCs || {}, CurrentStory: { id } });
+
+    // applyEasterEggs 会原地修改场景及 choices，须先保存未注入时的结果。
+    const before = new Set(analyzeEndings(StoryData, Endings).reachable);
     applyEasterEggs();
-    return module;
+    const { reachable, unreachable } = analyzeEndings(StoryData, Endings);
+    const newlyReachable = reachable.filter(endingId => !before.has(endingId));
+    added += newlyReachable.length;
+
+    console.log(`[${id}] reachable=${reachable.length}/${reachable.length + unreachable.length} unreachable=${unreachable.length}`);
+    if (newlyReachable.length) console.log(`  newly reachable via easter eggs: ${newlyReachable.join(', ')}`);
+    if (unreachable.length) console.error(`  still unreachable: ${unreachable.map(e => e.endingId).join(', ')}`);
+    if (!reachable.length || unreachable.length) process.exitCode = 1;
 }
 
-for (const s of StoryManifest) {
-    const module = await loadStory(s.id);
-    const reachable = new Set();
-    for (const [id, scene] of Object.entries(Huimen.StoryData)) {
-        if (scene.ending && Huimen.Endings[scene.ending]) reachable.add(scene.ending);
-        if (scene.choices) {
-            for (const c of scene.choices) {
-                if (c.ending && Huimen.Endings[c.ending]) reachable.add(c.ending);
-            }
-        }
-    }
-    const unreachable = Object.keys(Huimen.Endings).filter(e => !reachable.has(e));
-    const newlyReachable = Object.keys(module.Endings).filter(e => reachable.has(e) && !wasReachable(module, e));
-    console.log(`[${s.id}] reachable=${reachable.size}/${Object.keys(Huimen.Endings).length} unreachable=${unreachable.length}`);
-    if (newlyReachable.length > 0) {
-        console.log(`  newly reachable via easter eggs: ${newlyReachable.join(', ')}`);
-    }
-    if (unreachable.length > 0) {
-        console.log(`  still unreachable: ${unreachable.slice(0, 5).join(', ')}${unreachable.length > 5 ? '...' : ''}`);
-    }
-}
-
-function wasReachable(module, endingId) {
-    for (const scene of Object.values(module.StoryData)) {
-        if (scene.ending === endingId) return true;
-        if (scene.choices) {
-            for (const c of scene.choices) {
-                if (c.ending === endingId) return true;
-            }
-        }
-    }
-    return false;
+console.log(`彩蛋注入新增可达结局: ${added}`);
+if (!added) {
+    console.error('未覆盖任何通过彩蛋注入的结局。');
+    process.exitCode = 1;
 }

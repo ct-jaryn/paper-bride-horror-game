@@ -72,9 +72,11 @@ php -S localhost:8765           # PHP
 
 浏览器打开 http://localhost:8765 即可开始游戏。
 
-### 部署
+### 手动发布到 GitHub Pages
 
-直接把整个目录放到任意静态托管（GitHub Pages 已配置 .github/workflows/static.yml，推送 main 分支自动部署）。
+推送到 `main` 或向它提交 PR 会运行 [CI](.github/workflows/ci.yml)，不会更新线上游戏。只想测试时，也可以在 Actions 中单独运行 **CI**。
+
+需要上线时，进入 **Actions → [Deploy to GitHub Pages (manual)](.github/workflows/static.yml) → Run workflow**，选择 `main`，勾选发布确认后运行。工作流会重新检查选定提交，阻塞检查通过后从同一提交的干净副本打包并发布。其他分支和未勾选确认的运行会跳过发布。
 
 ### 运行测试与数据校验（可选，需 Node.js 20）
 
@@ -84,7 +86,7 @@ node tools/validate_stories.mjs              # 剧情数据静态校验（场景
 node tools/test_all_endings_reachability.mjs # 全结局可达性测试
 ```
 
-CI 全流程见 .github/workflows/ci.yml（浏览器冒烟测试需额外 npm install -g jsdom）。
+CI 全流程见 [.github/workflows/ci.yml](.github/workflows/ci.yml)。渲染器、复活逻辑及浏览器 DOM 测试需要 jsdom，在仓库根目录运行 `npm install --no-save --no-package-lock --ignore-scripts jsdom@27.4.0`。
 
 ### 微信小游戏版本
 
@@ -121,7 +123,7 @@ paper-bride-horror-game/
 ├── weapp/                   # 微信小程序 WebView 容器
 ├── test/                    # 集成测试（run-all.mjs 统一入口）
 ├── tools/                   # 剧情校验 / 可达性测试 / 打包等开发脚本（Node.js）
-└── .github/workflows/       # CI 与 GitHub Pages 自动部署
+└── .github/workflows/       # 自动检查与手动发布到 GitHub Pages
 ```
 
 ## 📜 License

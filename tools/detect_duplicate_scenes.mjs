@@ -8,12 +8,13 @@
 import { StoryManifest } from '../stories/manifest.js';
 import { readdirSync, readFileSync } from 'fs';
 import { join } from 'path';
+import { fileURLToPath } from 'node:url';
 
 const storyIds = StoryManifest.map(s => s.id);
 let hasDuplicate = false;
 
 for (const storyId of storyIds) {
-    const sceneDir = `/workspace/stories/${storyId}/scenes`;
+    const sceneDir = fileURLToPath(new URL(`../stories/${storyId}/scenes`, import.meta.url));
     const sceneMap = new Map(); // id -> [files]
 
     try {
@@ -31,7 +32,7 @@ for (const storyId of storyIds) {
         }
     } catch (e) {
         console.error(`[${storyId}] 无法读取 scenes 目录: ${e.message}`);
-        continue;
+        process.exit(1);
     }
 
     const duplicates = Array.from(sceneMap.entries()).filter(([id, files]) => files.length > 1);

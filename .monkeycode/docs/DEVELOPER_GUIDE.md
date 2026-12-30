@@ -80,30 +80,15 @@ open http://localhost:8765
 
 ### CI 流程
 
-项目使用 `.github/workflows/ci.yml`，在 `push` / `pull_request` 到 `main` 分支时触发，共 15 项检查：
+[CI](../../.github/workflows/ci.yml) 在推送到 `main` 或向它提交 PR 时运行。也可在 Actions 中手动运行测试。16 项检查的命令和顺序见工作流文件。
 
-1. `tools/validate_stories.mjs` — 故事数据引用完整性
-2. `tools/validate_scene_titles.mjs` — 场景标题合法性
-3. `tools/test_all_endings_reachability.mjs` — 结局可达性
-4. `tools/test_scene_factory.mjs` — 场景工厂
-5. `tools/test_effect_engine.mjs` — 效果引擎
-6. `tools/test_ending_factory.mjs` — 结局/NPC 工厂
-7. `tools/test_renderer.mjs` — 渲染器（jsdom）
-8. `tools/test_save_manager.mjs` — 存档管理器
-9. `tools/test_browser_boot.cjs` — 浏览器 DOM 冒烟测试
-10. `tools/validate_choice_conditions.mjs` — 选项条件合法性
-11. `tools/validate_npc_references.mjs` — NPC 引用合法性（阻塞级别）
-12. `tools/detect_duplicate_scenes.mjs` — 场景定义重复检测
-13. `tools/detect_dead_scenes.mjs` — 死场景检测（`continue-on-error: true`）
-14. `tools/validate_item_flag_usage.mjs` — flag/item 引用检查（`continue-on-error: true`）
-
-> 注：前 12 步为阻塞检查，失败将中断 CI；最后 2 步为非阻塞提示。
-
-CI 默认安装全局 `jsdom` 以支持浏览器环境冒烟测试与 renderer 单元测试。
+- 14 项阻塞检查覆盖剧情结构、结局别名和可达性、引擎、渲染器、存档、复活、浏览器 DOM、选项、NPC 与重复场景。
+- 死场景检测和物品及标记引用检查保留为非阻塞提示。
+- CI 将 `jsdom@27.4.0` 安装在仓库本地。复现 DOM 测试时，在根目录执行 `npm install --no-save --no-package-lock --ignore-scripts jsdom@27.4.0`。
 
 ### 分支策略
 
-- `main` - 生产就绪代码，触发 GitHub Pages 自动部署
+- `main` - 推送只触发 CI，发布需另行手动确认
 - `fix/*` - Bug 修复
 - `feat/*` - 新功能或新故事章节
 
@@ -237,11 +222,9 @@ throw new Error('Something went wrong');
 
 ### GitHub Pages
 
-仓库已配置 `.github/workflows/static.yml`：
-
-1. 推送代码到 `main`
-2. GitHub Actions 自动部署到 Pages
-3. 等待 1–3 分钟后访问 https://ct-jaryn.github.io/paper-bride-horror-game/
+1. 确认 Pages 来源为 **GitHub Actions**，`github-pages` 环境只允许 `main`。单独运行 CI 不会部署。
+2. 要发布时，在 Actions 打开 [Deploy to GitHub Pages (manual)](../../.github/workflows/static.yml)，选择 **Run workflow**，选 `main` 并勾选发布确认。
+3. 工作流重新运行该提交的 CI，在干净检出中打包。阻塞检查和打包成功后才发布到[游戏主页](https://ct-jaryn.github.io/paper-bride-horror-game/)。
 
 ### 微信小程序
 
